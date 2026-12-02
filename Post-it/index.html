@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Post-it</title>
+<style>
+:root{--bg:#101014;--panel:#1a1a22;--text:#f7f5fb;--muted:#aaa5b5;--line:#302b3b;--accent:#9b5cff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif}
+body.white{--bg:#f4f2f8;--panel:#fff;--text:#211b2b;--muted:#716b7a;--line:#ded8e8}
+body.purple{--bg:#170d25;--panel:#26143a;--text:#fff;--muted:#c9b8dc;--line:#49305f}
+button,input,textarea{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--accent);color:white;font-weight:700}
+input,textarea{width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text);margin:5px 0 12px}
+header{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);z-index:3;padding:12px 4%;display:flex;align-items:center;gap:14px}
+.logo{font-size:24px;font-weight:900;letter-spacing:-1px}.logo span{color:var(--accent)}
+header input{max-width:380px;margin:0 auto}
+.layout{display:grid;grid-template-columns:210px minmax(0,650px) 220px;gap:20px;max-width:1160px;margin:22px auto;padding:0 14px}
+.panel,.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+nav button{display:block;width:100%;text-align:left;background:transparent;color:var(--text);margin:4px 0}
+nav button:hover{background:var(--line)}
+.small{color:var(--muted);font-size:13px}.hidden{display:none!important}
+.post-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}.avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:var(--line)}
+.username{font-weight:700;cursor:pointer}.badge{width:19px;height:19px;vertical-align:middle;margin-left:3px}
+.post-media{width:100%;max-height:520px;object-fit:contain;background:#09090d;border-radius:12px}
+.actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.actions button{background:var(--line);color:var(--text)}.actions button.active{background:var(--accent);color:white}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+#auth{max-width:430px;margin:8vh auto}.notice{padding:10px;background:#39244d;border-radius:9px;color:#eee;font-size:13px;margin:10px 0}
+.profile-cover{height:110px;border-radius:12px;background:linear-gradient(120deg,#241044,#9b5cff);margin-bottom:-35px}
+.profile-avatar{width:78px;height:78px;border:4px solid var(--panel);border-radius:50%;object-fit:cover;position:relative;margin-left:15px}
+footer{color:var(--muted);text-align:center;padding:25px;font-size:12px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}aside{display:none}header input{max-width:48%}}
+</style>
+</head>
+<body>
+<header><div class="logo">Post<span>-it</span></div><input id="search" placeholder="Hľadať používateľov alebo príspevky..." oninput="render()"><button onclick="logout()" id="logoutBtn" class="hidden">Odhlásiť</button></header>
+<section id="auth" class="panel">
+<h2>Vitaj na Post-it</h2><p class="small">Prihlás sa alebo si vytvor demo účet.</p>
+<label>Username</label><input id="authUser" maxlength="24" placeholder="napr. cervenka28">
+<label>Heslo</label><input id="authPass" type="password" placeholder="Heslo">
+<div class="row"><button onclick="register()">Registrácia</button><button onclick="login()">Prihlásiť</button></div>
+<p id="authMsg" class="small"></p>
+<div class="notice">Toto je iba lokálna ukážka. Účet a príspevky sa ukladajú v tomto prehliadači, nie na verejný server.</div>
+</section>
+<div id="app" class="layout hidden">
+<aside><nav class="panel">
+<button onclick="showFeed()">⌂ Domov</button><button onclick="showCreate()">＋ Pridať príspevok</button><button onclick="showProfile(me)">☺ Môj profil</button><button onclick="showSettings()">⚙ Nastavenia</button><button onclick="showAdmin()">♛ Admin panel</button>
+</nav><div class="panel small">Post-it • demo verzia</div></aside>
+<main id="main"></main>
+<aside><div class="panel"><b>Post-it</b><p class="small">Zdieľaj fotky a videá s komunitou.</p><img src="verified-badge.svg" class="badge" alt="Verified badge"> <span class="small">Ukážka overeného odznaku</span></div>
+<div class="panel small">Bezpečnostná poznámka: pred verejným spustením treba pridať bezpečné prihlasovanie, databázu, úložisko a moderovanie.</div></aside>
+</div>
+<footer>Post-it demo • Dáta zostávajú v tomto prehliadači</footer>
+<script>
+const $=id=>document.getElementById(id);
+let me=localStorage.getItem('postit_me')||'';
+let users=JSON.parse(localStorage.getItem('postit_users')||'{}');
+let posts=JSON.parse(localStorage.getItem('postit_posts')||'[]');
+function save(){localStorage.setItem('postit_users',JSON.stringify(users));localStorage.setItem('postit_posts',JSON.stringify(posts));}
+function enter(){ $('auth').classList.add('hidden');$('app').classList.remove('hidden');$('logoutBtn').classList.remove('hidden');showFeed();}
+function register(){let u=$('authUser').value.trim(),p=$('authPass').value;if(!u||!p)return $('authMsg').textContent='Vyplň username a heslo.';if(users[u])return $('authMsg').textContent='Tento username už existuje.';users[u]={pass:p,bio:'',avatar:'',following:[],verified:false,blocked:false};save();me=u;localStorage.setItem('postit_me',me);enter();}
+function login(){let u=$('authUser').value.trim(),p=$('authPass').value;if(!users[u]||users[u].pass!==p)return $('authMsg').textContent='Nesprávny username alebo heslo.';if(users[u].blocked)return $('authMsg').textContent='Tento účet je zablokovaný.';me=u;localStorage.setItem('postit_me',me);enter();}
+function logout(){me='';localStorage.removeItem('postit_me');location.reload();}
+function showFeed(){let q=$('search').value.toLowerCase();$('main').innerHTML='<h2>Pre teba</h2><div id="feed"></div>';let list=posts.filter(p=>(p.caption+' '+p.user).toLowerCase().includes(q)).slice().reverse();$('feed').innerHTML=list.length?list.map(postHTML).join(''):'<div class="card small">Zatiaľ tu nič nie je. Pridaj prvý príspevok!</div>';}
+function postHTML(p){let u=users[p.user]||{},liked=(p.likes||[]).includes(me);return `<article class="card"><div class="post-head"><img class="avatar" src="${u.avatar||''}" onerror="this.style.visibility='hidden'"><span class="username" onclick="showProfile('${esc(p.user)}')">@${esc(p.user)} ${u.verified?'<img class="badge" src="verified-badge.svg">':''}</span></div>${p.media?`<${p.type==='video'?'video controls':'img'} class="post-media" src="${p.media}"></${p.type==='video'?'video':'img'}>`:''}<p>${esc(p.caption)}</p><div class="actions"><button class="${liked?'active':''}" onclick="like('${p.id}')">♥ ${p.likes.length}</button><button onclick="comment('${p.id}')">Komentovať</button><button onclick="report('${p.id}')">Nahlásiť</button></div>${(p.comments||[]).map(c=>`<p class="small"><b>@${esc(c.user)}</b>: ${esc(c.text)}</p>`).join('')}</article>`}
+function showCreate(){$('main').innerHTML=`<div class="card"><h2>Nový príspevok</h2><label>Fotka alebo video</label><input id="media" type="file" accept="image/*,video/*"><label>Popis</label><textarea id="caption" rows="3" placeholder="Čo chceš zdieľať?"></textarea><button onclick="createPost()">Zverejniť</button><p class="small">Demo limit: súbor max. 5 MB.</p></div>`;}
+function createPost(){let f=$('media').files[0],cap=$('caption').value.trim();if(!f)return alert('Vyber fotku alebo video.');if(f.size>5*1024*1024)return alert('V demo verzii je limit 5 MB.');let r=new FileReader();r.onload=()=>{posts.push({id:Date.now().toString(),user:me,caption:cap,media:r.result,type:f.type.startsWith('video')?'video':'image',likes:[],comments:[],reports:0});save();showFeed();};r.readAsDataURL(f);}
+function like(id){let p=posts.find(x=>x.id===id);if(!p)return;p.likes=p.likes||[];p.likes.includes(me)?p.likes=p.likes.filter(x=>x!==me):p.likes.push(me);save();showFeed();}
+function comment(id){let t=prompt('Napíš komentár:');if(!t)return;let p=posts.find(x=>x.id===id);p.comments.push({user:me,text:t});save();showFeed();}
+function report(id){let p=posts.find(x=>x.id===id);p.reports=(p.reports||0)+1;save();alert('Príspevok bol označený na kontrolu.');}
+function showProfile(name){let u=users[name];if(!u)return;$('main').innerHTML=`<div class="card"><div class="profile-cover"></div><img class="profile-avatar" src="${u.avatar||''}" onerror="this.style.visibility='hidden'"><h2>@${esc(name)} ${u.verified?'<img class="badge" src="verified-badge.svg">':''}</h2><p>${esc(u.bio||'Bez popisu')}</p><p class="small">${posts.filter(p=>p.user===name).length} príspevkov • ${Object.values(users).filter(x=>(x.following||[]).includes(name)).length} sledovateľov • ${(u.following||[]).length} sleduje</p>${name!==me?`<button onclick="follow('${esc(name)}')">${(users[me].following||[]).includes(name)?'Prestať sledovať':'Sledovať'}</button>`:`<button onclick="editProfile()">Upraviť profil</button>`}</div>${posts.filter(p=>p.user===name).slice().reverse().map(postHTML).join('')}`;}
+function editProfile(){let bio=prompt('Nový popis profilu:',users[me].bio||'');if(bio!==null)users[me].bio=bio;let f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{let r=new FileReader();r.onload=()=>{users[me].avatar=r.result;save();showProfile(me)};r.readAsDataURL(f.files[0]);};f.click();save();showProfile(me);}
+function follow(n){let a=users[me].following||[];a.includes(n)?users[me].following=a.filter(x=>x!==n):a.push(n);save();showProfile(n);}
+function showSettings(){$('main').innerHTML='<div class="card"><h2>Nastavenia vzhľadu</h2><button onclick="theme(\\'white\\')">White Mode</button> <button onclick="theme(\\'dark\\')">Black Mode</button> <button onclick="theme(\\'purple\\')">Purple Mode</button></div>';}
+function theme(t){document.body.className=t==='dark'?'':t;localStorage.setItem('postit_theme',t);}
+function showAdmin(){if(me!=='cervenka28')return $('main').innerHTML='<div class="card">Admin panel je dostupný iba pre účet @cervenka28.</div>';let names=Object.keys(users);$('main').innerHTML=`<div class="card"><h2>Admin panel</h2><p>Účty: ${names.length} • Príspevky: ${posts.length} • Lajky: ${posts.reduce((s,p)=>s+p.likes.length,0)}</p><h3>Používatelia</h3>${names.map(n=>`<p>@${esc(n)} ${users[n].verified?'<img class="badge" src="verified-badge.svg">':''} <button onclick="verify('${esc(n)}')">${users[n].verified?'Odobrať Verified':'Dať Verified'}</button> <button onclick="blockUser('${esc(n)}')">${users[n].blocked?'Odblokovať':'Blokovať'}</button></p>`).join('')}<h3>Nahlásené príspevky</h3>${posts.filter(p=>p.reports).map(p=>`<p>${esc(p.user)}: ${esc(p.caption)} (${p.reports} nahlásení) <button onclick="deletePost('${p.id}')">Vymazať</button></p>`).join('')||'<p class="small">Žiadne nahlásené príspevky.</p>'}</div>`;}
+function verify(n){users[n].verified=!users[n].verified;save();showAdmin()}function blockUser(n){users[n].blocked=!users[n].blocked;save();showAdmin()}function deletePost(id){posts=posts.filter(p=>p.id!==id);save();showAdmin()}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('search').addEventListener('keydown',e=>{if(e.key==='Enter')showFeed()});
+let savedTheme=localStorage.getItem('postit_theme')||'dark';theme(savedTheme);
+if(me&&users[me]&&!users[me].blocked)enter();
+</script>
+</body></html>
